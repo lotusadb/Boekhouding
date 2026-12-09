@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--bg:#F4F9F4;--panel:#FFFFFF;--ink:#2C2C2A;--muted:#6B7C6E;--line:#D3E6D6;--accent:#3D6B45;--accent-dark:#2C4F33;--accent2:#7AAD82;--gold:#C6A567;--soft:#EDF7EF;--ok:#3D6B45;--ok-bg:#E3F1E5;--warn:#9C6B1F;--warn-bg:#FBF2E2;--warn-line:#EBD6AC;--bad:#A32D2D;--bad-bg:#F8E4E4;--bad-line:#EBC4C4;--head:#F7FBF7;--r:12px}
@@ -130,6 +131,8 @@ pre.raw{white-space:pre-wrap;font-size:11.5px;background:var(--head);padding:10p
 <input type="file" id="pdfIn" accept="application/pdf" multiple hidden>
 <input type="file" id="csvIn" accept=".csv,.txt,.tab" hidden>
 <input type="file" id="jsonIn" accept=".json" hidden>
+<input type="file" id="ksXlsIn" accept=".xlsx,.xls,.csv,.ods" hidden>
+<input type="file" id="ksLogoIn" accept="image/*" hidden>
 <input type="file" id="bijlIn" multiple accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,image/*" hidden>
 <input type="file" id="relIn" accept=".csv,.txt,.xlsx,.xls,.ods" hidden>
 <input type="file" id="ebIn" accept=".csv,.txt,.xlsx,.xls,.ods" hidden>
@@ -195,7 +198,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 
 /* ============ Data ============ */
 function blank(){return{version:1,updatedAt:0,settings:{bedrijf:'Lotus Mineral Visagie',adres:'Beusichem',kvk:'',btwnr:'',iban:'',kmTarief:0.23,startJaar:new Date().getFullYear(),levRek:{},sys:{},termijn:14,eigenNamen:''},rekeningen:REK0.map(r=>({...r})),beginbalans:{},vf:[],ifa:[],bank:[],memo:[],km:[],activa:[],regels:[],aangiftes:{},relaties:[]};}
-function norm(d){const b=blank();d=d||{};const o={...b,...d,settings:{...b.settings,...(d.settings||{})}};if(!Array.isArray(o.kasseIgnore))o.kasseIgnore=[];for(const k of['vf','ifa','bank','memo','km','activa','regels','relaties'])if(!Array.isArray(o[k]))o[k]=[];if(!Array.isArray(o.rekeningen)||!o.rekeningen.length)o.rekeningen=b.rekeningen;if(!o.beginbalans||typeof o.beginbalans!=='object')o.beginbalans={};if(!o.settings.levRek)o.settings.levRek={};if(!o.settings.sys||typeof o.settings.sys!=='object')o.settings.sys={};if(!o.aangiftes||typeof o.aangiftes!=='object')o.aangiftes={};return o;}
+function norm(d){const b=blank();d=d||{};const o={...b,...d,settings:{...b.settings,...(d.settings||{})}};if(!Array.isArray(o.kasseIgnore))o.kasseIgnore=[];if(!o.kassa||typeof o.kassa!=='object')o.kassa={items:[]};if(!Array.isArray(o.kassa.items))o.kassa.items=[];for(const k of['vf','ifa','bank','memo','km','activa','regels','relaties'])if(!Array.isArray(o[k]))o[k]=[];if(!Array.isArray(o.rekeningen)||!o.rekeningen.length)o.rekeningen=b.rekeningen;if(!o.beginbalans||typeof o.beginbalans!=='object')o.beginbalans={};if(!o.settings.levRek)o.settings.levRek={};if(!o.settings.sys||typeof o.settings.sys!=='object')o.settings.sys={};if(!o.aangiftes||typeof o.aangiftes!=='object')o.aangiftes={};return o;}
 let S;try{S=norm(JSON.parse(localStorage.getItem(LS)||'{}'));}catch(e){S=blank();}
 let jaar=new Date().getFullYear(),view='dash';
 let JC=null,JCkey='';
@@ -264,12 +267,12 @@ function curQ(){const t=new Date();let y=t.getFullYear(),m=t.getMonth()+1;return
 function aangifteQ(){const t=new Date();let y=t.getFullYear(),q=Math.ceil((t.getMonth()+1)/3)-1;if(q===0){q=4;y--;}return{y,q};}
 
 /* ============ Navigatie ============ */
-const VIEWS=[['dash','Overzicht'],['vf','Verkoop'],['ifa','Inkoop & kosten'],['rel','Relaties'],['gb','Grootboek'],['bank','Bank'],['memo','Memoriaal'],['km','Kilometers'],['activa','Activa'],['btw','BTW-aangifte'],['rap','Rapporten'],['inst','Instellingen']];
+const VIEWS=[['dash','Overzicht'],['kassa','Kassa'],['vf','Verkoop'],['ifa','Inkoop & kosten'],['rel','Relaties'],['gb','Grootboek'],['bank','Bank'],['memo','Memoriaal'],['km','Kilometers'],['activa','Activa'],['btw','BTW-aangifte'],['rap','Rapporten'],['inst','Instellingen']];
 function go(v){view=v;flt={q:'',st:'alle'};render();window.scrollTo(0,0);}
 function renderNav(){const nb=S.bank.filter(m=>!m.koppel).length;$('#nav').innerHTML=VIEWS.map(([k,l])=>`<button data-v="${k}" class="${k===view?'on':''}" onclick="go('${k}')"><span>${l}</span>${k==='bank'&&nb?`<span class="badge">${nb}</span>`:''}</button>`).join('');}
 function renderYears(){const ys=new Set([new Date().getFullYear(),new Date().getFullYear()+1,+S.settings.startJaar,jaar]);for(const L of[S.vf,S.ifa,S.bank,S.memo,S.km])for(const x of L)if(x.datum)ys.add(+x.datum.slice(0,4));$('#jaarSel').innerHTML=[...ys].filter(Boolean).sort().map(y=>`<option${y===jaar?' selected':''}>${y}</option>`).join('');}
 function renderBrand(){const b=$('#brand');if(!b)return;const lg=S.settings.logo;b.innerHTML=(typeof lg==='string'&&lg.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'')+'Lotus <small>boekhouding</small>';}
-function render(){renderBrand();renderNav();renderYears();const fn={gb:vGb,rel:vRel,dash:vDash,vf:()=>vDocs('vf'),ifa:()=>vDocs('ifa'),bank:vBank,memo:vMemo,km:vKm,activa:vActiva,btw:vBtw,rap:vRap,inst:vInst}[view];$('#main').innerHTML=fn();}
+function render(){renderBrand();renderNav();renderYears();const fn={kassa:vKassa,gb:vGb,rel:vRel,dash:vDash,vf:()=>vDocs('vf'),ifa:()=>vDocs('ifa'),bank:vBank,memo:vMemo,km:vKm,activa:vActiva,btw:vBtw,rap:vRap,inst:vInst}[view];$('#main').innerHTML=fn();}
 
 /* ============ Dialoog ============ */
 function openDlg(title,body,foot){$('#dlgIn').innerHTML=`<div class="dh"><h3>${title}</h3><button class="btn sm" onclick="closeDlg()">✕</button></div><div class="db" id="dlgBody">${body}</div><div class="df" id="dlgFoot">${foot||''}</div>`;const d=$('#dlg');if(!d.open)d.showModal();}
@@ -282,7 +285,7 @@ function vDash(){const f=`${jaar}-01-01`,t=`${jaar}-12-31`;const w=vw(f,t);const
  const mo=[];let mx=1;for(let m=1;m<=12;m++){const a=`${jaar}-${pad(m)}-01`,e=`${jaar}-${pad(m)}-31`;const x=vw(a,e);mo.push(x);mx=Math.max(mx,x.omzet,x.inkoop+x.kosten);}
  const done=S.memo.some(m=>m.type==='btw'&&m.periode===`${aq.y}-Q${aq.q}`);
  return`<h1>Overzicht ${jaar}</h1><div class="sub">${esc(S.settings.bedrijf)}</div>
- <div class="bar"><button class="btn p" onclick="newDoc('vf')">+ Verkoopfactuur</button><button class="btn p" onclick="newDoc('ifa')">+ Inkoop / bon</button><button class="btn" onclick="pickPdf('auto')">Facturen importeren (PDF)</button><button class="btn" onclick="pickCsv()">Bank-CSV</button></div>
+ <div class="bar"><button class="btn p" onclick="KS.tab='nieuw';go('kassa')">+ Kassa-factuur</button><button class="btn" onclick="newDoc('vf')">+ Verkoopfactuur</button><button class="btn p" onclick="newDoc('ifa')">+ Inkoop / bon</button><button class="btn" onclick="pickPdf('auto')">Facturen importeren (PDF)</button><button class="btn" onclick="pickCsv()">Bank-CSV</button></div>
  ${kasseBanner()}${aangifteReminder()}${nb?`<div class="warnbox">Er staan <b>${nb}</b> bankregels klaar om te verwerken. <a href="#" onclick="go('bank');return false">Naar bank →</a></div>`:''}
  <div class="grid">
  <div class="card kpi click" onclick="go('rap')"><div class="l">Omzet ${jaar}</div><div class="v">${fmt(w.omzet)}</div><div class="s">excl. btw</div></div>
@@ -313,7 +316,7 @@ function docTable(kind){let L=S[kind].filter(d=>(d.datum||'').startsWith(jaar));
  if(!L.length)return`<div class="card muted">Nog geen ${kind==='vf'?'verkoopfacturen':'inkoopfacturen'} in ${jaar}${flt.q||flt.st!=='alle'?' met dit filter':''}.</div>`;
  const T=L.map(d=>tot(d.regels));
  return`<div class="tw"><table><tr><th>Datum</th><th>Nummer</th><th>${kind==='vf'?'Klant':'Leverancier'}</th><th>Rekening</th><th class="n">Excl.</th><th class="n">BTW</th><th class="n">Incl.</th><th>Status</th></tr>
- ${L.map((d,i)=>`<tr class="click" onclick="editDoc('${kind}','${d.id}')"><td>${fdate(d.datum)}</td><td>${esc(d.nr)}${d.bron==='kasse'?' <span class="tag" title="Uit de Workshop-kasse">Kasse</span>':''}${(d.bijlagen||[]).length?` <a href="#" title="${esc(d.bijlagen.map(b=>b.name).join(', '))}" onclick="openBijlage('${kind}','${d.id}',0,event)" style="text-decoration:none">📎${d.bijlagen.length>1?d.bijlagen.length:''}</a>`:''}</td><td>${esc(d.naam)}</td><td class="small muted">${[...new Set(d.regels.map(r=>r.rek))].map(r=>r+' '+esc(rekNaam(r))).join(', ')}</td><td class="n">${fmtN(T[i].excl)}</td><td class="n">${fmtN(T[i].btw)}</td><td class="n">${fmtN(T[i].incl)}</td><td>${statusTag(kind,d)}</td></tr>`).join('')}
+ ${L.map((d,i)=>`<tr class="click" onclick="editDoc('${kind}','${d.id}')"><td>${fdate(d.datum)}</td><td>${esc(d.nr)}${d.bron==='kasse'||d.bron==='kassa'?' <span class="tag" title="Gemaakt in de Kassa">Kassa</span>':''}${(d.bijlagen||[]).length?` <a href="#" title="${esc(d.bijlagen.map(b=>b.name).join(', '))}" onclick="openBijlage('${kind}','${d.id}',0,event)" style="text-decoration:none">📎${d.bijlagen.length>1?d.bijlagen.length:''}</a>`:''}</td><td>${esc(d.naam)}</td><td class="small muted">${[...new Set(d.regels.map(r=>r.rek))].map(r=>r+' '+esc(rekNaam(r))).join(', ')}</td><td class="n">${fmtN(T[i].excl)}</td><td class="n">${fmtN(T[i].btw)}</td><td class="n">${fmtN(T[i].incl)}</td><td>${statusTag(kind,d)}</td></tr>`).join('')}
  <tr class="tot"><td colspan="4">Totaal (${L.length})</td><td class="n">${fmtN(sum(T,'excl'))}</td><td class="n">${fmtN(sum(T,'btw'))}</td><td class="n">${fmtN(sum(T,'incl'))}</td><td></td></tr></table></div>`;}
 let ED=null;
 function newRegel(kind,rek){return{omschr:'',rek:rek||(kind==='vf'?X('omzet'):X('inkoop')),tarief:21,excl:0,btw:0};}
@@ -332,7 +335,7 @@ function docDlg(){const{kind,doc}=ED;const isV=kind==='vf';
  <tr class="tot"><td colspan="3"><button class="btn sm" onclick="addRegel()">+ regel</button></td><td class="n" id="t_incl"></td><td class="n" id="t_excl"></td><td class="n" id="t_btw"></td><td></td></tr></table></div>
  <p class="small muted">Tip: vul het bedrag <b>incl.</b> btw in (zoals op de bon), dan rekent het systeem de rest uit. ${isV?'':'Investering boven €450 excl.? Kies rekening '+X('inventaris')+' en voeg hem toe bij Activa.'}</p>
  <label class="f" style="margin-top:8px">Notitie<textarea id="d_not" rows="2">${esc(doc.notitie||'')}</textarea></label>${bijlBlock()}
- ${ED.pdf&&ED.pdf.txt?`<details style="margin-top:10px"><summary class="small muted">Tekst uit PDF bekijken</summary><pre class="raw">${esc(ED.pdf.txt)}</pre></details>`:''}`;
+ ${doc.kassa?`<div class="infobox small" style="margin-top:10px">Gemaakt in de Kassa. <a href="#" onclick="ksDownloadPdf('${doc.id}');return false">PDF downloaden</a> · wijzig je hier bedragen, dan verandert de PDF niet mee.</div>`:''}${ED.pdf&&ED.pdf.txt?`<details style="margin-top:10px"><summary class="small muted">Tekst uit PDF bekijken</summary><pre class="raw">${esc(ED.pdf.txt)}</pre></details>`:''}`;
  const foot=ED.pdf?`<button class="btn l" onclick="nextPdf()">Overslaan</button><button class="btn" onclick="PQ=[];closeDlg();render()">Stoppen</button><button class="btn p" onclick="saveDoc()">Opslaan${ED.left?' & volgende':''}</button>`
   :`${ED.isNew?'':`<button class="btn d l" onclick="delDoc()">Verwijderen</button>`}<button class="btn" onclick="closeDlg()">Annuleren</button><button class="btn p" onclick="saveDoc()">Opslaan</button>`;
  openDlg(ED.pdf?(isV?'Verkoopfactuur uit PDF':'Inkoopfactuur uit PDF'):(ED.isNew?(isV?'Nieuwe verkoopfactuur':'Nieuwe inkoop / bon'):(isV?'Verkoopfactuur':'Inkoopfactuur')+' '+esc(doc.nr)),body,foot);updTot();}
@@ -913,7 +916,7 @@ function kasseToDoc(inv){const items=Array.isArray(inv.items)?inv.items:[];const
  const want=r2(+inv.totaal||0),have=tot(regels).incl;if(regels.length&&want&&Math.abs(want-have)>=0.005&&Math.abs(want-have)<0.05){regels[regels.length-1].btw=r2(regels[regels.length-1].btw+want-have);}
  const pc=splitPc(inv.klantadresregel2);
  const relInfo={adres:inv.klantadresregel1||'',postcode:pc.postcode||'',plaats:pc.plaats||'',email:inv.klantemail||'',tel:inv.klanttelefoon||''};for(const k in relInfo)if(!relInfo[k])delete relInfo[k];
- return{id:uid(),datum:inv.datum||today(),nr:String(inv.nr||'').trim(),naam:String(inv.klant||'Klant').trim(),betaal:'bank',regels,notitie:'Uit Workshop-kasse',bron:'kasse',relInfo,_kTot:want,_kItems:items};}
+ return{id:uid(),datum:inv.datum||today(),nr:String(inv.nr||'').trim(),naam:String(inv.klant||'Klant').trim(),betaal:'bank',regels,notitie:'Uit Workshop-kasse',bron:'kasse',relInfo,_kTot:want,_kItems:items,kassa:{items:JSON.parse(JSON.stringify(items)),kortingType:inv.kortingType||'percentage',kortingWaarde:inv.kortingWaarde||'',klant:{regel1:inv.klantadresregel1||'',regel2:inv.klantadresregel2||'',email:inv.klantemail||'',tel:inv.klanttelefoon||''},bedrijf:(()=>{const b={...(inv.bedrijfSnapshot||{})};delete b.logo;delete b.teller;return b;})()}};}
 function kasseWarn(d){const w=[];if(!d.nr)w.push('geen factuurnummer');if(!d.regels.length)w.push('geen regels');
  if(d.regels.some(r=>![0,9,21].includes(+r.tarief)))w.push('onbekend btw-tarief');if(d._kTot&&Math.abs(tot(d.regels).incl-d._kTot)>=0.05)w.push(`totaal wijkt af (Kasse ${fmt(d._kTot)})`);return w;}
 async function kasseFetch(manual){if(!gToken){if(manual)toast('Verbind eerst met Google (Instellingen) om Kassa-facturen op te halen');return;}if(KQbusy)return;KQbusy=true;
@@ -1007,6 +1010,170 @@ function setLoginStatus(t){const e=$('#loginStatus');if(e)e.textContent=t||'';}
 function lock(){document.body.classList.add('locked');const lg=S.settings.logo,b=$('#loginLogo');if(b)b.innerHTML=typeof lg==='string'&&lg.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'';setLoginStatus('');}
 function unlock(){document.body.classList.remove('locked');render();}
 function loginClick(){setLoginStatus('Bezig met inloggen…');gLogin();}
+/* ============ Kassa (vervangt de Workshop-kasse) ============ */
+let KS={tab:'nieuw',lines:[],klant:{},kortType:'percentage',kortWaarde:'',nr:'',datum:'',betaal:'',last:null,aq:''};
+function ksReset(){KS.lines=[];KS.klant={naam:'',email:'',tel:'',straat:'',huisnr:'',postcode:'',plaats:''};KS.kortType='percentage';KS.kortWaarde='';KS.nr='';KS.datum=today();KS.betaal=S.settings.kassaBetaal||'pin';KS.last=null;}
+ksReset();
+const ksItems=()=>S.kassa.items;
+function ksNextNr(){return String(S.settings.teller||1);}
+/* rekenregels — gelijk aan de oude Workshop-kasse */
+function kRegelKorting(it){const k=parseFloat(it.korting)||0;return Math.min(Math.max(k,0),100);}
+function kRegelTotaal(it){return(+it.aantal||0)*(+it.prijs||0)*(1-kRegelKorting(it)/100);}
+function kKortingTekst(it){const k=kRegelKorting(it);return k>0?(String(Math.round(k*100)/100).replace('.',',')+'%'):'';}
+function kTotals(list,type,wRaw){const bA={},bW={},eA={},eW={};let aI=0,wI=0;
+ for(const it of list){const inc=kRegelTotaal(it),ex=inc/(1+it.btw/100),b=inc-ex;if((it.type||'artikel')==='workshop'){wI+=inc;bW[it.btw]=(bW[it.btw]||0)+b;eW[it.btw]=(eW[it.btw]||0)+ex;}else{aI+=inc;bA[it.btw]=(bA[it.btw]||0)+b;eA[it.btw]=(eA[it.btw]||0)+ex;}}
+ const w=parseFloat(String(wRaw).replace(',','.'))||0;let kb=0;if(aI>0&&w>0)kb=type==='bedrag'?Math.min(w,aI):aI*(w/100);const f=aI>0?(aI-kb)/aI:1;
+ const btwTotals={},exclTotals={};for(const r in bA){btwTotals[r]=(btwTotals[r]||0)+bA[r]*f;exclTotals[r]=(exclTotals[r]||0)+eA[r]*f;}for(const r in bW){btwTotals[r]=(btwTotals[r]||0)+bW[r];exclTotals[r]=(exclTotals[r]||0)+eW[r];}
+ return{btwTotals,exclTotals,grand:(aI-kb)+wI,kortingBedrag:kb,kortingLabel:kb>0?(type==='bedrag'?'Korting op artikelen':`Korting op artikelen (${w}%)`):''};}
+function ksBedrijf(){const s=S.settings;return{bedrijf:s.bedrijf,straat:s.straat,huisnummer:s.huisnummer,postcode:s.postcode,plaats:s.plaats||s.adres,email:s.email,telefoon:s.telefoon,kvk:s.kvk,btwnr:s.btwnr,iban:s.iban};}
+/* PDF — dezelfde opmaak als de Workshop-kasse */
+function imgSize(u){return new Promise(r=>{const i=new Image();i.onload=()=>r({w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>r(null);i.src=u;});}
+async function kBuildPDF(d){const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});let y=20;
+ if(d.logo){try{const sz=await imgSize(d.logo);const mW=40,mH=16;let w=mW,h=mH;if(sz&&sz.w&&sz.h){const sc=Math.min(mW/sz.w,mH/sz.h);w=sz.w*sc;h=sz.h*sc;}doc.addImage(d.logo,/png/i.test(d.logo.slice(0,30))?'PNG':'JPEG',15,y-8,w,h,undefined,'FAST');}catch(e){}}
+ doc.setFontSize(14);doc.text(d.bedrijf||'Lotus Mineral Visagie',15,y+16);doc.setFontSize(9);let iy=y+22;
+ const sl=[d.straat,d.huisnummer].filter(Boolean).join(' '),pl=[d.postcode,d.plaats].filter(Boolean).join(' ');
+ if(sl){doc.text(sl,15,iy);iy+=5;}if(pl){doc.text(pl,15,iy);iy+=5;}if(d.email){doc.text(d.email,15,iy);iy+=5;}if(d.telefoon){doc.text(d.telefoon,15,iy);iy+=5;}
+ doc.setFontSize(16);doc.text('FACTUUR',195,20,{align:'right'});doc.setFontSize(9);doc.text(d.factuurnr||'',195,27,{align:'right'});doc.text(d.datumStr||'',195,32,{align:'right'});
+ let cy=Math.max(iy,45)+16;doc.setFontSize(11);doc.text(d.klantnaam||'Klant',15,cy);doc.setFontSize(9);
+ for(const v of[d.klantadresregel1,d.klantadresregel2,d.klantemail,d.klanttelefoon])if(v){cy+=5;doc.text(v,15,cy);}
+ let ty=cy+12;doc.setFontSize(9);doc.setFont(undefined,'bold');doc.text('Omschrijving',15,ty);
+ const pk=d.items.some(it=>kRegelKorting(it)>0),xA=pk?108:120,xP=pk?132:145,xB=pk?170:165;
+ doc.text('Aantal',xA,ty,{align:'right'});doc.text('Prijs',xP,ty,{align:'right'});if(pk)doc.text('Korting',152,ty,{align:'right'});doc.text('Btw',xB,ty,{align:'right'});doc.text('Bedrag',195,ty,{align:'right'});
+ doc.setFont(undefined,'normal');doc.line(15,ty+2,195,ty+2);ty+=8;
+ for(const it of d.items){if(ty>262){doc.addPage();ty=20;}doc.text(it.type==='workshop'?String(it.naam)+' (workshop)':String(it.naam),15,ty);doc.text(String(it.aantal),xA,ty,{align:'right'});doc.text('EUR '+(+it.prijs).toFixed(2),xP,ty,{align:'right'});if(pk)doc.text(kKortingTekst(it),152,ty,{align:'right'});doc.text(it.btw+'%',xB,ty,{align:'right'});doc.text('EUR '+kRegelTotaal(it).toFixed(2),195,ty,{align:'right'});ty+=6;}
+ const r=kTotals(d.items,d.kortingType||'percentage',d.kortingWaarde||0);ty+=3;doc.line(130,ty-3,195,ty-3);
+ if(r.kortingBedrag>0){doc.text(r.kortingLabel,145,ty,{align:'right'});doc.text('-EUR '+r.kortingBedrag.toFixed(2),195,ty,{align:'right'});ty+=6;}
+ for(const rate of Object.keys(r.btwTotals).sort()){doc.text('Bedrag excl. btw ('+rate+'%)',145,ty,{align:'right'});doc.text('EUR '+r.exclTotals[rate].toFixed(2),195,ty,{align:'right'});ty+=6;doc.text('Waarvan btw '+rate+'%',145,ty,{align:'right'});doc.text('EUR '+r.btwTotals[rate].toFixed(2),195,ty,{align:'right'});ty+=6;}
+ doc.setFontSize(11);doc.setFont(undefined,'bold');doc.text('Totaal',145,ty,{align:'right'});doc.text('EUR '+r.grand.toFixed(2),195,ty,{align:'right'});doc.setFont(undefined,'normal');
+ doc.setFontSize(8);const fl=[];if(d.kvk)fl.push('KvK '+d.kvk);if(d.btwnr)fl.push('Btw-nr '+d.btwnr);if(fl.length)doc.text(fl.join('   |   '),15,280);if(d.iban)doc.text('IBAN: '+d.iban,15,285);
+ return doc;}
+function datumLang(d){return d?new Date(d+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}):'';}
+async function ksPdfBlob(doc){if(!window.jspdf)throw new Error('PDF-module niet geladen (internet?)');const k=doc.kassa||{},b={...ksBedrijf(),...(k.bedrijf||{})},kl=k.klant||{};
+ const pdf=await kBuildPDF({...b,logo:S.settings.logo,factuurnr:doc.nr,datumStr:datumLang(doc.datum),klantnaam:doc.naam,klantadresregel1:kl.regel1||'',klantadresregel2:kl.regel2||'',klantemail:kl.email||'',klanttelefoon:kl.tel||'',items:k.items||[],kortingType:k.kortingType,kortingWaarde:k.kortingWaarde});
+ return pdf.output('blob');}
+async function ksDownloadPdf(id){const d=S.vf.find(x=>x.id===id);if(!d||!d.kassa)return toast('Geen Kassa-gegevens bij deze factuur');try{dl(`Factuur-${safeName(d.nr)}.pdf`,await ksPdfBlob(d));}catch(e){toast(e.message||String(e));}}
+/* ---- scherm ---- */
+function vKassa(){const tabs=[['nieuw','Nieuwe factuur'],['facturen','Kassa-facturen'],['artikelen',`Artikelen (${ksItems().length})`],['inst','Instellingen']];
+ let h=`<h1>Kassa</h1><div class="sub">Facturen maken voor workshops, behandelingen en producten — ze worden direct geboekt</div>
+ ${!S.kassa.overgenomen&&!ksItems().length?`<div class="infobox">Gebruikte je de Workshop-kasse? Neem je artikelen, bedrijfsgegevens, logo en factuurnummering in één keer over. <button class="btn sm p" onclick="kasseOvername()">Overnemen uit de Workshop-kasse</button></div>`:''}
+ <div class="tabs">${tabs.map(([k,l])=>`<button class="${KS.tab===k?'on':''}" onclick="KS.tab='${k}';render()">${l}</button>`).join('')}</div>`;
+ if(KS.tab==='nieuw')h+=KS.last?ksResult():ksForm();else if(KS.tab==='facturen')h+=ksFacturen();else if(KS.tab==='artikelen')h+=ksArtikelen();else h+=ksInst();return h;}
+function ksForm(){const k=KS.klant,its=ksItems();const F=(f,l,ph='',ex='')=>`<label class="f">${l}<input value="${esc(k[f]||'')}" placeholder="${ph}" oninput="KS.klant.${f}=this.value" ${ex}></label>`;
+ return`<div class="card" style="margin-bottom:14px"><h2 style="margin-top:0">Klantgegevens</h2>
+ <div class="fr"><label class="f">Naam klant<input id="ksNaam" list="ksRel" autocomplete="off" value="${esc(k.naam||'')}" placeholder="Voor- en achternaam" oninput="KS.klant.naam=this.value" onchange="ksKlantPick(this.value)"></label>${F('email','E-mail (optioneel)','naam@voorbeeld.nl','type="email"')}${F('tel','Telefoon (optioneel)','06-12345678')}</div>
+ <datalist id="ksRel">${S.relaties.filter(r=>r.type!=='leverancier').sort((a,b)=>a.naam.localeCompare(b.naam,'nl')).map(r=>`<option value="${esc(r.naam)}">`).join('')}</datalist>
+ <div class="fr" style="margin-bottom:0">${F('straat','Straat (optioneel)')}${F('huisnr','Huisnummer')}${F('postcode','Postcode')}${F('plaats','Plaats')}</div><div id="ksKlantHint" class="small muted" style="margin-top:6px"></div></div>
+ <div class="card" style="margin-bottom:14px"><h2 style="margin-top:0">Items</h2>
+ <div class="bar" style="margin-bottom:8px"><input id="ksSearch" list="ksArt" placeholder="Typ om een artikel of workshop te zoeken…" style="flex:1;min-width:220px" onkeydown="if(event.key==='Enter')ksAddSearch()"><input id="ksAantal" type="number" min="1" value="1" style="width:70px"><button class="btn p" onclick="ksAddSearch()">Toevoegen</button></div>
+ <datalist id="ksArt">${[...its].sort((a,b)=>a.naam.localeCompare(b.naam,'nl')).map(a=>`<option value="${esc(a.naam)} — € ${(+a.prijs).toFixed(2)}">`).join('')}</datalist>
+ ${its.length&&its.length<=24?`<div class="bar">${its.map((a,i)=>`<button class="pill" onclick="ksAdd(${i},1)">${esc(a.naam)} — ${fmt(a.prijs)}</button>`).join('')}</div>`:''}
+ ${!its.length?'<div class="small muted" style="margin-bottom:8px">Nog geen artikelen. Voeg ze toe onder <a href="#" onclick="KS.tab=\'artikelen\';render();return false">Artikelen</a>, of gebruik hieronder een eigen item.</div>':''}
+ <details style="margin:6px 0 4px"><summary class="small">Eigen item toevoegen (niet uit de lijst)</summary><div class="fr" style="margin:8px 0 0;align-items:end"><label class="f" style="grid-column:span 2">Omschrijving<input id="ksCN" placeholder="Bijv. Bruidsmake-up proefsessie"></label><label class="f">Aantal<input id="ksCA" type="number" min="1" value="1"></label><label class="f">Prijs p/s incl. btw<input id="ksCP" inputmode="decimal" placeholder="0,00"></label><label class="f">Btw<select id="ksCB"><option>21</option><option>9</option><option>0</option></select></label><label class="f">Type<select id="ksCT"><option value="artikel">Artikel</option><option value="workshop">Workshop</option></select></label><button class="btn" onclick="ksAddCustom()">+ Toevoegen</button></div></details>
+ <div id="ksLines">${ksLines()}</div></div>
+ <div class="card"><h2 style="margin-top:0">Factuurgegevens</h2><div class="fr"><label class="f">Factuurnummer<input value="${esc(KS.nr||ksNextNr())}" oninput="KS.nr=this.value"></label><label class="f">Datum<input type="date" value="${KS.datum}" onchange="KS.datum=this.value"></label>
+ <label class="f">Betaling<select onchange="KS.betaal=this.value">${[['pin','Pin / SumUp'],['kas','Contant'],['bank','Op rekening (overmaken)']].map(([v,l])=>`<option value="${v}"${KS.betaal===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
+ <button class="btn p" style="width:100%;padding:13px;font-size:15px;font-weight:700" onclick="ksMaak()">Factuur maken en boeken</button>
+ <p class="small muted" style="margin-bottom:0">Er wordt een PDF-factuur gemaakt in je huisstijl. De factuur wordt direct geboekt in Verkoop, de klant komt in Relaties en de PDF wordt als bijlage in je Google Drive bewaard.</p></div>`;}
+function ksLines(){if(!KS.lines.length)return'<div class="muted small" style="padding:14px 0;text-align:center">Nog geen items toegevoegd</div>';const r=kTotals(KS.lines,KS.kortType,KS.kortWaarde);
+ return`<div class="tw" style="margin-top:10px"><table><tr><th>Item</th><th class="n">Aantal</th><th class="n">Prijs</th><th class="n">Korting %</th><th class="n">Btw</th><th class="n">Bedrag</th><th></th></tr>
+ ${KS.lines.map((it,i)=>`<tr><td>${esc(it.naam)}${it.type==='workshop'?' <span class="tag">workshop</span>':''}</td><td class="n"><input type="number" min="1" value="${it.aantal}" style="width:64px;text-align:right" onchange="ksSet(${i},'aantal',this.value)"></td><td class="n">${fmtN(it.prijs)}</td><td class="n"><input type="number" min="0" max="100" step="0.5" value="${kRegelKorting(it)||''}" placeholder="0" style="width:64px;text-align:right" onchange="ksSet(${i},'korting',this.value)"></td><td class="n">${it.btw}%</td><td class="n">${fmtN(kRegelTotaal(it))}</td><td><button class="btn sm d" onclick="KS.lines.splice(${i},1);ksRefresh()">✕</button></td></tr>`).join('')}</table></div>
+ <div class="fr" style="margin:12px 0 0;align-items:end"><label class="f">Korting op artikelen (niet op workshops)<input inputmode="decimal" value="${esc(KS.kortWaarde)}" placeholder="0" onchange="KS.kortWaarde=this.value;ksRefresh()"></label><label class="f">&nbsp;<select onchange="KS.kortType=this.value;ksRefresh()"><option value="percentage"${KS.kortType==='percentage'?' selected':''}>% korting</option><option value="bedrag"${KS.kortType==='bedrag'?' selected':''}>€ vast bedrag</option></select></label></div>
+ <table style="margin-top:10px;max-width:420px;margin-left:auto">${r.kortingBedrag>0?`<tr><td>${esc(r.kortingLabel)}</td><td class="n">-${fmt(r.kortingBedrag)}</td></tr>`:''}
+ ${Object.keys(r.btwTotals).sort().map(rt=>`<tr><td class="muted">Bedrag excl. btw (${rt}%)</td><td class="n">${fmt(r.exclTotals[rt])}</td></tr><tr><td class="muted">Waarvan btw ${rt}%</td><td class="n">${fmt(r.btwTotals[rt])}</td></tr>`).join('')}
+ <tr class="tot"><td style="font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--accent-dark)">Totaal</td><td class="n" style="font-size:18px">${fmt(r.grand)}</td></tr></table>`;}
+function ksRefresh(){const e=$('#ksLines');if(e)e.innerHTML=ksLines();}
+function ksSet(i,f,v){const it=KS.lines[i];if(f==='aantal')it.aantal=Math.max(1,parseInt(v)||1);else it.korting=Math.min(Math.max(parseFloat(String(v).replace(',','.'))||0,0),100);ksRefresh();}
+function ksAdd(i,n){const a=ksItems()[i];if(!a)return;KS.lines.push({naam:a.naam,aantal:n||1,prijs:+a.prijs,btw:+a.btw,type:a.type||'artikel'});ksRefresh();}
+function ksAddSearch(){const inp=$('#ksSearch'),t=inp.value.trim();if(!t)return;const its=ksItems();const n=parseInt($('#ksAantal').value)||1;
+ let i=its.findIndex(a=>`${a.naam} — € ${(+a.prijs).toFixed(2)}`===t);if(i<0)i=its.findIndex(a=>a.naam.toLowerCase()===t.toLowerCase());
+ if(i<0){const m=its.map((a,j)=>[a,j]).filter(([a])=>a.naam.toLowerCase().includes(t.toLowerCase()));if(m.length===1)i=m[0][1];}
+ if(i<0)return toast('Geen artikel gevonden met die naam — kies uit de lijst of gebruik "Eigen item"');ksAdd(i,n);inp.value='';$('#ksAantal').value='1';inp.focus();}
+function ksAddCustom(){const n=$('#ksCN').value.trim(),p=pnum($('#ksCP').value);if(!n||!(p>=0)||$('#ksCP').value.trim()==='')return toast('Vul een omschrijving en prijs in');
+ KS.lines.push({naam:n,aantal:Math.max(1,parseInt($('#ksCA').value)||1),prijs:p,btw:+$('#ksCB').value,type:$('#ksCT').value});$('#ksCN').value='';$('#ksCP').value='';$('#ksCA').value='1';ksRefresh();}
+function splitStraat(a){const m=String(a||'').trim().match(/^(.*?)\s+(\d+\s*[a-zA-Z]?(?:[-\s]?\d+)?)$/);return m?[m[1],m[2]]:[String(a||''),''];}
+function ksKlantPick(v){const r=S.relaties.find(x=>x.type!=='leverancier'&&x.naam.toLowerCase()===String(v).trim().toLowerCase());const hint=$('#ksKlantHint');
+ if(!r){if(hint)hint.innerHTML=v.trim()?'Nieuwe klant — wordt bij het boeken toegevoegd aan Relaties.':'';return;}
+ const[st,hn]=splitStraat(r.adres);Object.assign(KS.klant,{naam:r.naam,email:KS.klant.email||r.email||'',tel:KS.klant.tel||r.tel||'',straat:KS.klant.straat||st,huisnr:KS.klant.huisnr||hn,postcode:KS.klant.postcode||r.postcode||'',plaats:KS.klant.plaats||r.plaats||''});
+ const keep=$('#ksSearch')?$('#ksSearch').value:'';render();const h2=$('#ksKlantHint');if(h2)h2.innerHTML='<span class="pos">✓ bestaande klant — gegevens ingevuld</span>';if($('#ksSearch'))$('#ksSearch').value=keep;}
+async function ksMaak(){if(!KS.lines.length)return toast('Voeg eerst items toe');const nr=String(KS.nr||ksNextNr()).trim();if(!nr)return toast('Vul een factuurnummer in');if(!KS.datum)return toast('Vul een datum in');
+ if(S.vf.some(d=>String(d.nr).trim().toLowerCase()===nr.toLowerCase())&&!confirm(`Factuurnummer ${nr} bestaat al in de boekhouding. Toch gebruiken?`))return;
+ const k=KS.klant,naam=(k.naam||'').trim()||'Klant',r1=[k.straat,k.huisnr].map(s=>String(s||'').trim()).filter(Boolean).join(' '),r2=[k.postcode,k.plaats].map(s=>String(s||'').trim()).filter(Boolean).join(' ');
+ const items=JSON.parse(JSON.stringify(KS.lines)),r=kTotals(items,KS.kortType,KS.kortWaarde);
+ const inv={nr,datum:KS.datum,klant:naam,totaal:r.grand,items,klantadresregel1:r1,klantadresregel2:r2,klantemail:(k.email||'').trim(),klanttelefoon:(k.tel||'').trim(),kortingType:KS.kortType,kortingWaarde:KS.kortWaarde,kortingBedrag:r.kortingBedrag};
+ const d=kasseClean(kasseToDoc(inv));d.bron='kassa';d.notitie='Gemaakt in de Kassa';d.betaal=KS.betaal;d.kassa.bedrijf=ksBedrijf();
+ RE_NEW=false;relOnSave(d,'vf');const nieuw=RE_NEW;S.vf.push(d);
+ if(/^\d+$/.test(nr)&&+nr>=(+S.settings.teller||1))S.settings.teller=+nr+1;S.settings.kassaBetaal=KS.betaal;
+ const a=d.betaal==='bank'?applyAuto(S.bank.filter(m=>!m.koppel)):0;changed();
+ KS.last={id:d.id,nr,naam,email:inv.klantemail,totaal:r.grand,nieuw,blob:null,bankKoppel:a};render();
+ try{const blob=await ksPdfBlob(d);KS.last.blob=blob;queueBijlagen('vf',d.id,[new File([blob],`Factuur-${safeName(nr)}.pdf`,{type:'application/pdf'})]);}catch(e){toast('PDF maken mislukt: '+(e.message||e));}
+ if(view==='kassa')render();}
+function ksResult(){const L=KS.last;const d=S.vf.find(x=>x.id===L.id);
+ return`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:40px;color:var(--accent)">✓</div><h2 style="margin:6px 0">Factuur ${esc(L.nr)} is gemaakt en geboekt</h2>
+ <p class="muted" style="margin:0 0 4px">${esc(L.naam)} · ${fmt(L.totaal)} · ${d?({pin:'pin',kas:'contant',bank:'op rekening'})[d.betaal]:''}</p>
+ <p class="small muted" style="margin:0 0 18px">${L.nieuw?'Nieuwe klant toegevoegd aan Relaties. ':''}${L.blob?(gToken&&gFileOk?'De PDF wordt als bijlage in je Google Drive bewaard.':'Let op: de PDF is niet in Drive bewaard (geen toestemming voor bestanden).'):'PDF wordt gemaakt…'}</p>
+ <div class="bar" style="justify-content:center"><button class="btn p" onclick="ksDownloadLast()" ${L.blob?'':'disabled'}>Download PDF</button><button class="btn p" onclick="ksShare()" ${L.blob?'':'disabled'}>${L.email?'Mail naar klant':'Delen / mailen'}</button><button class="btn" onclick="editDoc('vf','${L.id}')">Boeking bekijken</button><button class="btn" onclick="ksReset();render()">+ Nieuwe factuur</button></div></div>`;}
+function ksDownloadLast(){const L=KS.last;if(L&&L.blob)dl(`Factuur-${safeName(L.nr)}.pdf`,L.blob);}
+async function ksShare(){const L=KS.last;if(!L||!L.blob)return;const nm=`Factuur-${safeName(L.nr)}.pdf`,file=new File([L.blob],nm,{type:'application/pdf'});const bedr=S.settings.bedrijf||'Lotus Mineral Visagie';
+ const sub=`Factuur ${L.nr} – ${bedr}`,body=`Beste ${String(L.naam).split(' ')[0]},\n\nHartelijk dank! In de bijlage vind je factuur ${L.nr} van ${fmt(L.totaal)}.\n\nMet vriendelijke groet,\n${bedr}`;
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:sub,text:body});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+ dl(nm,L.blob);toast('PDF gedownload — voeg hem als bijlage toe aan de e-mail');setTimeout(()=>{location.href=`mailto:${encodeURIComponent(L.email||'')}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body+'\n\n(PDF als bijlage toevoegen)')}`;},600);}
+function ksFacturen(){const L=S.vf.filter(d=>d.bron==='kassa'||d.bron==='kasse').sort((a,b)=>b.datum.localeCompare(a.datum)||String(b.nr).localeCompare(String(a.nr),'nl',{numeric:true})).slice(0,200);
+ if(!L.length)return'<div class="card muted">Nog geen Kassa-facturen. Facturen uit de oude Workshop-kasse haal je op via Verkoop → ⟳ Kassa-facturen ophalen.</div>';
+ return`<div class="tw"><table><tr><th>Datum</th><th>Nummer</th><th>Klant</th><th class="n">Totaal</th><th>Status</th><th></th></tr>${L.map(d=>`<tr><td>${fdate(d.datum)}</td><td>${esc(d.nr)}</td><td>${esc(d.naam)}</td><td class="n">${fmtN(tot(d.regels).incl)}</td><td>${statusTag('vf',d)}</td><td style="white-space:nowrap">${d.kassa?`<button class="btn sm" onclick="ksDownloadPdf('${d.id}')">PDF</button> `:''}<button class="btn sm" onclick="editDoc('vf','${d.id}')">Boeking</button></td></tr>`).join('')}</table></div><p class="small muted">Alle verkoopfacturen staan ook onder Verkoop.</p>`;}
+/* ---- artikelen ---- */
+function ksArtikelen(){const q=KS.aq.toLowerCase(),L=ksItems().map((a,i)=>[a,i]).filter(([a])=>!q||a.naam.toLowerCase().includes(q)).sort((x,y)=>x[0].naam.localeCompare(y[0].naam,'nl'));
+ return`<div class="bar"><button class="btn p" onclick="ksArtDlg(-1)">+ Artikel</button><button class="btn p" onclick="$('#ksXlsIn').value='';$('#ksXlsIn').click()">Bijwerken uit Excel</button><button class="btn" onclick="ksArtExport()">Lijst downloaden (Excel)</button>${ksItems().length?'<button class="btn d" onclick="ksArtClear()">Alles verwijderen</button>':''}</div>
+ <div class="infobox small">Nieuwe producten? Klik op <b>Bijwerken uit Excel</b>. Producten met een nieuwe naam worden toegevoegd; producten met dezelfde naam krijgen de nieuwe prijs, btw en type. Kolommen: naam/product, prijs (incl. btw), eventueel btw en type ("workshop" of artikel). Tip: download eerst de huidige lijst, vul hem aan en lees hem weer in.</div>
+ <div class="bar"><input placeholder="Zoeken in ${ksItems().length} artikelen…" value="${esc(KS.aq)}" oninput="KS.aq=this.value;$('#ksArtT').innerHTML=ksArtTable()" style="flex:1;min-width:200px"></div><div id="ksArtT">${ksArtTable()}</div>`;}
+function ksArtTable(){const q=KS.aq.toLowerCase(),L=ksItems().map((a,i)=>[a,i]).filter(([a])=>!q||a.naam.toLowerCase().includes(q)).sort((x,y)=>x[0].naam.localeCompare(y[0].naam,'nl'));
+ if(!L.length)return'<div class="card muted">Geen artikelen'+(q?' gevonden':'')+'.</div>';
+ return`<div class="tw"><table><tr><th>Naam</th><th>Type</th><th class="n">Prijs incl. btw</th><th class="n">Btw</th></tr>${L.slice(0,400).map(([a,i])=>`<tr class="click" onclick="ksArtDlg(${i})"><td>${esc(a.naam)}</td><td>${a.type==='workshop'?'<span class="tag">workshop</span>':'artikel'}</td><td class="n">${fmtN(a.prijs)}</td><td class="n">${a.btw}%</td></tr>`).join('')}</table></div>${L.length>400?`<p class="small muted">${L.length-400} meer — zoek om ze te zien.</p>`:''}`;}
+function ksArtDlg(i){const a=i>=0?ksItems()[i]:{naam:'',prijs:'',btw:21,type:'artikel'};
+ openDlg(i>=0?'Artikel bewerken':'Nieuw artikel',`<div class="fr"><label class="f" style="grid-column:span 2">Naam<input id="ka_n" value="${esc(a.naam)}"></label><label class="f">Prijs incl. btw<input id="ka_p" inputmode="decimal" value="${a.prijs===''?'':fmtN(a.prijs)}"></label></div><div class="fr"><label class="f">Btw<select id="ka_b">${[21,9,0].map(t=>`<option${+a.btw===t?' selected':''}>${t}</option>`).join('')}</select></label><label class="f">Type<select id="ka_t"><option value="artikel">Artikel</option><option value="workshop"${a.type==='workshop'?' selected':''}>Workshop</option></select></label></div>`,
+ `${i>=0?`<button class="btn d l" onclick="ksItems().splice(${i},1);changed();closeDlg();render()">Verwijderen</button>`:''}<button class="btn" onclick="closeDlg()">Annuleren</button><button class="btn p" onclick="ksArtSave(${i})">Opslaan</button>`);}
+function ksArtSave(i){const n=$('#ka_n').value.trim(),p=pnum($('#ka_p').value);if(!n||$('#ka_p').value.trim()==='')return toast('Vul naam en prijs in');const it={naam:n,prijs:r2(p),btw:+$('#ka_b').value,type:$('#ka_t').value};
+ const dup=ksItems().findIndex((a,j)=>j!==i&&a.naam.toLowerCase()===n.toLowerCase());if(dup>=0&&!confirm('Er bestaat al een artikel met deze naam. Toch opslaan?'))return;
+ if(i>=0)ksItems()[i]=it;else ksItems().push(it);changed();closeDlg();render();toast('Artikel opgeslagen');}
+function ksArtClear(){if(!confirm(`Alle ${ksItems().length} artikelen verwijderen? Geboekte facturen blijven gewoon bestaan.`))return;S.kassa.items=[];changed();render();}
+function ksArtExport(){if(!window.XLSX)return toast('Excel-module niet geladen (internet?)');const ws=XLSX.utils.json_to_sheet([...ksItems()].sort((a,b)=>a.naam.localeCompare(b.naam,'nl')).map(a=>({Naam:a.naam,Prijs:a.prijs,Btw:a.btw,Type:a.type==='workshop'?'workshop':'artikel'})),{header:['Naam','Prijs','Btw','Type']});ws['!cols']=[{wch:48},{wch:10},{wch:6},{wch:10}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Artikelen');XLSX.writeFile(wb,`Artikelen ${today()}.xlsx`);}
+function ksImportRows(rows){if(!rows.length)return{err:'Geen rijen gevonden in dit bestand.'};const keys=Object.keys(rows[0]);const fk=o=>keys.find(k=>o.some(x=>String(k).trim().toLowerCase().includes(x)));
+ const nk=fk(['naam','product','omschrijving','item','artikel']),pk=fk(['prijs','price','bedrag']),bk=keys.find(k=>k!==nk&&k!==pk&&/btw|vat/i.test(k)),tk=keys.find(k=>k!==nk&&k!==pk&&k!==bk&&/type|soort|categorie/i.test(k));
+ if(!nk||!pk)return{err:'Kon geen kolom voor naam en/of prijs vinden. Gevonden kolommen: '+keys.join(', ')};
+ let add=0,upd=0,same=0,skip=0;const its=ksItems();
+ for(const row of rows){const naam=String(row[nk]).trim(),prijs=pnum(String(row[pk]).replace(/[€\s]/g,''));if(!naam||String(row[pk]).trim()===''||isNaN(prijs)){skip++;continue;}
+  const btw=bk?(parseInt(String(row[bk]).replace('%',''))):21,b=[0,9,21].includes(btw)?btw:21,type=tk&&/workshop/i.test(String(row[tk]))?'workshop':'artikel';
+  const it={naam,prijs:r2(prijs),btw:b,type};const j=its.findIndex(a=>a.naam.toLowerCase()===naam.toLowerCase());
+  if(j<0){its.push(it);add++;}else if(its[j].prijs!==it.prijs||its[j].btw!==it.btw||its[j].type!==it.type){its[j]=it;upd++;}else same++;}
+ return{add,upd,same,skip};}
+$('#ksXlsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!window.XLSX)return toast('Excel-module niet geladen (internet?)');
+ try{const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});const r=ksImportRows(rows);if(r.err)return toast(r.err);
+  changed();render();openDlg('Artikelen bijgewerkt',`<div class="okbox">✓ <b>${r.add}</b> nieuw toegevoegd · <b>${r.upd}</b> bijgewerkt (prijs, btw of type) · ${r.same} ongewijzigd${r.skip?` · ${r.skip} regels overgeslagen (geen naam of prijs)`:''}</div><p class="small muted">Je artikellijst telt nu ${ksItems().length} artikelen.</p>`,`<button class="btn p" onclick="closeDlg()">OK</button>`);}
+ catch(err){toast('Dit bestand kon niet worden gelezen: '+(err.message||err));}};
+/* ---- instellingen ---- */
+function ksInst(){const s=S.settings,F=(k,l,ph='')=>`<label class="f">${l}<input id="ki_${k}" value="${esc(s[k]||'')}" placeholder="${ph}"></label>`;
+ return`<div class="card" style="margin-bottom:14px"><h2 style="margin-top:0">Gegevens op je facturen</h2><div class="fr">${F('bedrijf','Bedrijfsnaam','Lotus Mineral Visagie')}${F('email','E-mail','info@lotusmineralvisagie.nl')}${F('telefoon','Telefoon')}</div>
+ <div class="fr">${F('straat','Straat')}${F('huisnummer','Huisnummer')}${F('postcode','Postcode')}${F('plaats','Plaats','Beusichem')}</div><div class="fr">${F('kvk','KvK-nummer')}${F('btwnr','Btw-nummer')}${F('iban','IBAN')}<label class="f">Volgend factuurnummer<input id="ki_teller" type="number" min="1" value="${+s.teller||1}"></label></div>
+ <button class="btn p" onclick="ksInstSave()">Opslaan</button></div>
+ <div class="card" style="margin-bottom:14px"><h2 style="margin-top:0">Logo</h2>${s.logo?`<img src="${esc(s.logo)}" alt="" style="max-height:70px;max-width:240px;display:block;margin-bottom:10px">`:'<p class="muted small">Nog geen logo.</p>'}<div class="bar" style="margin:0"><button class="btn" onclick="$('#ksLogoIn').value='';$('#ksLogoIn').click()">${s.logo?'Ander logo kiezen':'Logo uploaden'}</button>${s.logo?'<button class="btn d" onclick="delete S.settings.logo;changed();render()">Logo verwijderen</button>':''}</div></div>
+ <div class="card"><h2 style="margin-top:0">Overnemen uit de Workshop-kasse</h2><p class="small" style="margin-top:0">Neemt artikelen, bedrijfsgegevens, logo en factuurnummering over uit de oude Workshop-kasse in je Google Drive. Bestaande artikelen worden bijgewerkt, niets wordt verwijderd.${S.kassa.overgenomen?` Laatst overgenomen op ${fdate(S.kassa.overgenomen)}.`:''}</p><button class="btn" onclick="kasseOvername()">Overnemen uit de Workshop-kasse</button></div>`;}
+function ksInstSave(){const s=S.settings;for(const k of['bedrijf','email','telefoon','straat','huisnummer','postcode','plaats','kvk','btwnr','iban'])s[k]=$('#ki_'+k).value.trim();s.teller=Math.max(1,parseInt($('#ki_teller').value)||1);if(s.plaats)s.adres=s.plaats;changed();render();toast('Gegevens opgeslagen');}
+$('#ksLogoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=ev=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,400/img.width,160/img.height),w=Math.round(img.width*sc),h=Math.round(img.height*sc),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#FFFFFF';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);S.settings.logo=c.toDataURL('image/jpeg',0.85);changed();render();toast('Logo opgeslagen');};img.onerror=()=>toast('Dit bestand kon niet als afbeelding worden gelezen');img.src=ev.target.result;};rd.readAsDataURL(f);};
+/* ---- eenmalige overname ---- */
+async function kasseOvername(){if(!gToken)return toast('Log eerst in met Google');
+ try{const q=encodeURIComponent(`name='${KASSE_FILE}'`);const j=await(await gf(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`)).json();const f=j.files&&j.files[0];if(!f)return toast('Geen Workshop-kasse-gegevens gevonden in dit Google-account');
+  const raw=await(await gf(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json()||{};const P=v=>{if(typeof v==='string'){try{return JSON.parse(v);}catch(e){return null;}}return v;};
+  const ks=P(raw.settings)||{},qi=P(raw.quickitems)||[],inv=P(raw.invoices)||[];
+  const r=ksImportRows(qi.map(a=>({naam:a.naam,prijs:a.prijs,btw:a.btw,type:a.type})).filter(a=>a.naam));
+  const s=S.settings,set=(k,v)=>{if(v!=null&&String(v).trim()!=='')s[k]=String(v).trim();};
+  for(const k of['bedrijf','straat','huisnummer','postcode','plaats','kvk','btwnr','iban','email','telefoon'])set(k,ks[k]);if(ks.plaats)s.adres=ks.plaats;
+  if(typeof ks.logo==='string'&&ks.logo.startsWith('data:image/'))s.logo=ks.logo;
+  const maxNr=inv.reduce((m,x)=>/^\d+$/.test(String(x.nr).trim())?Math.max(m,+x.nr):m,0);s.teller=Math.max(+s.teller||1,+ks.teller||1,maxNr+1);
+  S.kassa.overgenomen=today();changed();KS.nr='';render();
+  openDlg('Overgenomen uit de Workshop-kasse',`<div class="okbox">✓ Artikelen: <b>${r.err?0:r.add}</b> toegevoegd, <b>${r.err?0:r.upd}</b> bijgewerkt · bedrijfsgegevens${s.logo?' en logo':''} overgenomen · volgend factuurnummer: <b>${s.teller}</b></div>
+  <p>Je maakt vanaf nu facturen in de <b>Kassa</b> van de boekhouding. Gebruik de oude Workshop-kasse niet meer voor nieuwe facturen, anders kunnen factuurnummers dubbel worden.</p>
+  <p class="small muted">De ${inv.length} facturen die je al in de oude Kasse maakte, boek je (voor zover nog niet gedaan) via <b>Verkoop → ⟳ Kassa-facturen ophalen</b>. Daarna kun je ook van die facturen hier de PDF opnieuw maken.</p>`,`<button class="btn p" onclick="closeDlg()">OK</button>`);}
+ catch(e){toast('Overnemen mislukt: '+(e.message||e));}}
+
 /* ============ Google Drive sync ============ */
 let gToken=null,gExp=0,gClient=null,gFileId=null,upT=null,syncState='local';
 function setSync(s,t){syncState=s;const p=$('#syncPill');p.className='pill'+(s==='ok'?' ok':s==='warn'||s==='err'?' w':'');p.textContent=t;}
