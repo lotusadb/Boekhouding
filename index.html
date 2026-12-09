@@ -83,6 +83,17 @@ dialog::backdrop{background:rgba(44,79,51,.40)}
 .leg span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c);vertical-align:-1px}
 #dropOv{position:fixed;inset:0;background:rgba(61,107,69,.15);border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;z-index:98;pointer-events:none}#dropOv.on{display:flex}#dropOv div{background:var(--panel);padding:18px 26px;border-radius:12px;font-size:17px;font-weight:600;color:var(--accent);box-shadow:0 8px 30px rgba(0,0,0,.15)}
 main a{color:var(--accent)}
+body.locked header,body.locked .layout{display:none}
+#loginscreen{display:none;max-width:400px;margin:70px auto;padding:0 16px;text-align:center}
+body.locked #loginscreen{display:block}
+#loginscreen .lbrand{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;color:var(--accent-dark);margin:0}
+#loginscreen .lsub{color:var(--gold);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;margin:4px 0 28px}
+#loginscreen .lcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 22px}
+#loginscreen .lcard p{margin:0 0 18px}
+#loginscreen img{height:72px;width:auto;margin-bottom:10px;border-radius:8px}
+#loginBtn{width:100%;padding:12px;border-radius:10px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+#loginBtn:disabled{opacity:.55;cursor:default}
+#loginStatus{font-size:12px;color:var(--muted);margin-top:14px;min-height:16px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--accent-dark);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:99;max-width:90vw}
 .toast.on{opacity:1}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -93,13 +104,23 @@ pre.raw{white-space:pre-wrap;font-size:11.5px;background:var(--head);padding:10p
 @media print{header,nav,.bar,.tabs,.noprint{display:none!important}main{padding:0;max-width:none}.printhead{display:block;margin-bottom:12px}body{background:#fff}.tw{border:0}.card{border:0;padding:0}}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="loginscreen">
+  <div id="loginLogo"></div>
+  <p class="lbrand">Lotus Mineral Visagie</p>
+  <p class="lsub">Boekhouding</p>
+  <div class="lcard">
+    <p>Log in met Google om je boekhouding overal te kunnen gebruiken.</p>
+    <button id="loginBtn" onclick="loginClick()" disabled>Inloggen met Google</button>
+    <div id="loginStatus">Laden…</div>
+  </div>
+</div>
 <header>
   <div class="brand" id="brand">Lotus <small>boekhouding</small></div>
   <div class="spacer"></div>
   <button class="btn p" onclick="pickPdf('auto')" title="PDF's van gemaakte én ontvangen facturen — of sleep ze op de pagina">⤓ Facturen importeren</button>
   <label class="small muted">Boekjaar <select id="jaarSel" onchange="jaar=+this.value;render()"></select></label>
-  <button id="syncPill" class="pill" onclick="syncClick()">Alleen lokaal</button>
+  <button id="syncPill" class="pill" onclick="syncClick()">Niet ingelogd</button><button class="pill" title="Uitloggen" onclick="if(confirm('Uitloggen bij Google?'))gLogout()">Uitloggen</button>
 </header>
 <div class="layout">
   <nav id="nav"></nav>
@@ -615,7 +636,7 @@ function exportCsvJournal(){const rows=[['Datum','Rekening','Naam','Omschrijving
 /* ============ Instellingen ============ */
 function vInst(){const st=S.settings;const bbR=sortedRek().filter(r=>['activa','passiva'].includes(r.soort));let bbs=0;for(const r of bbR){const v=+S.beginbalans[r.nr]||0;bbs+=r.soort==='activa'?v:-v;}
  return`<h1>Instellingen</h1><div class="sub">Bedrijfsgegevens, beginbalans, rekeningschema en opslag</div>
- <h2>Opslag in Google Drive</h2><div class="card">${gToken?`<div class="okbox" style="margin:0 0 10px">✓ Verbonden — elke wijziging wordt automatisch opgeslagen in je Google Drive (verborgen app-map, alleen leesbaar voor deze app).</div><button class="btn" onclick="gLogout()">Verbinding verbreken</button> <button class="btn" onclick="uploadNow()">Nu opslaan</button>`:`<p>Koppel je Google-account, net als bij de Workshop-kasse. Je gegevens staan dan veilig in je Drive en zijn op elk apparaat beschikbaar.</p><button class="btn p" onclick="gLogin()">Verbinden met Google</button>`}
+ <h2>Opslag in Google Drive</h2><div class="card">${gToken?`<div class="okbox" style="margin:0 0 10px">✓ Verbonden — elke wijziging wordt automatisch opgeslagen in je Google Drive (verborgen app-map, alleen leesbaar voor deze app).</div><button class="btn" onclick="gLogout()">Uitloggen</button> <button class="btn" onclick="uploadNow()">Nu opslaan</button>`:`<p>Koppel je Google-account, net als bij de Workshop-kasse. Je gegevens staan dan veilig in je Drive en zijn op elk apparaat beschikbaar.</p><button class="btn p" onclick="gLogin()">Verbinden met Google</button>`}
  <div class="bar" style="margin:14px 0 0"><button class="btn" onclick="backupJson()">Backup downloaden</button><button class="btn" onclick="$('#jsonIn').value='';$('#jsonIn').click()">Backup terugzetten</button><span class="small muted">Laatste wijziging: ${S.updatedAt?new Date(S.updatedAt).toLocaleString('nl-NL'):'—'}</span></div></div>
  ${bijlSettings()}<h2>Bedrijfsgegevens</h2><div class="card"><div class="fr"><label class="f">Bedrijfsnaam<input id="s_b" value="${esc(st.bedrijf)}"></label><label class="f">Plaats / adres<input id="s_a" value="${esc(st.adres)}"></label><label class="f">KvK-nummer<input id="s_k" value="${esc(st.kvk)}"></label><label class="f">BTW-id<input id="s_n" value="${esc(st.btwnr)}"></label></div>
  <div class="fr"><label class="f">IBAN<input id="s_i" value="${esc(st.iban)}"></label><label class="f">Km-vergoeding per km<input id="s_km" inputmode="decimal" value="${fmtN(st.kmTarief)}"></label><label class="f">Eerste boekjaar in dit systeem<input id="s_sj" type="number" value="${st.startJaar}"></label><label class="f">Standaard betalingstermijn (dagen)<input id="s_t" inputmode="numeric" value="${st.termijn||14}"></label></div>
@@ -981,14 +1002,20 @@ async function zipBijlagen(y){if(!gToken)return toast('Verbind eerst met Google'
  for(const x of L){try{const blob=await(await gf(`https://www.googleapis.com/drive/v3/files/${x.b.id}?alt=media`)).blob();let nm=`${x.k==='vf'?'Verkoop':'Inkoop'}/${safeName(`${x.d.datum} ${x.d.nr||''} ${x.d.naam} - ${x.b.name}`)}`;let k=2;const base=nm;while(used.has(nm))nm=base.replace(/(\.\w+)?$/,m=>` (${k++})${m}`);used.add(nm);zip.file(nm,blob);n++;}catch(e){fail++;}toast(`Bijlagen ${y} ophalen… (${n+fail}/${L.length})`);}
  dl(`Bijlagen ${y}.zip`,await zip.generateAsync({type:'blob'}));toast(`${n} bijlagen gedownload${fail?`, ${fail} niet gevonden`:''}`);}
 
+/* ============ Inlogscherm ============ */
+function setLoginStatus(t){const e=$('#loginStatus');if(e)e.textContent=t||'';}
+function lock(){document.body.classList.add('locked');const lg=S.settings.logo,b=$('#loginLogo');if(b)b.innerHTML=typeof lg==='string'&&lg.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'';setLoginStatus('');}
+function unlock(){document.body.classList.remove('locked');render();}
+function loginClick(){setLoginStatus('Bezig met inloggen…');gLogin();}
 /* ============ Google Drive sync ============ */
 let gToken=null,gExp=0,gClient=null,gFileId=null,upT=null,syncState='local';
 function setSync(s,t){syncState=s;const p=$('#syncPill');p.className='pill'+(s==='ok'?' ok':s==='warn'||s==='err'?' w':'');p.textContent=t;}
-function gInit(){if(!(window.google&&google.accounts&&google.accounts.oauth2)){setTimeout(gInit,400);return;}
- gClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:async r=>{if(r.error){setSync('err','Google: '+r.error);return;}gToken=r.access_token;try{gFileOk=google.accounts.oauth2.hasGrantedAllScopes(r,FILE_SCOPE);}catch(e){gFileOk=false;}gExp=Date.now()+((r.expires_in||3600)-60)*1000;try{localStorage.setItem(LS+'-g','1');}catch(e){}await gAfterLogin();}});
- let was=false;try{was=localStorage.getItem(LS+'-g')==='1';}catch(e){}if(was)setSync('warn','Klik om te verbinden met Google');}
+let gInitTries=0;
+function gInit(){if(!(window.google&&google.accounts&&google.accounts.oauth2)){if(++gInitTries===40)setLoginStatus('Google kon niet worden geladen. Controleer je internetverbinding en ververs de pagina.');setTimeout(gInit,400);return;}
+ gClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,error_callback:e=>{setSync('local','Niet ingelogd');setLoginStatus(e&&e.type==='popup_closed'?'Inloggen geannuleerd. Probeer het opnieuw.':e&&e.type==='popup_failed_to_open'?'Het Google-venster werd geblokkeerd. Sta pop-ups toe voor deze website en probeer het opnieuw.':'Inloggen mislukt, probeer het opnieuw.');},callback:async r=>{if(r.error){setSync('err','Google: '+r.error);setLoginStatus('Inloggen mislukt, probeer het opnieuw.');return;}gToken=r.access_token;try{gFileOk=google.accounts.oauth2.hasGrantedAllScopes(r,FILE_SCOPE);}catch(e){gFileOk=false;}gExp=Date.now()+((r.expires_in||3600)-60)*1000;try{localStorage.setItem(LS+'-g','1');}catch(e){}setLoginStatus('Gegevens ophalen…');await gAfterLogin();if(gToken&&syncState!=='err'&&syncState!=='warn')unlock();else setLoginStatus('Er ging iets mis bij het ophalen van je gegevens. Probeer opnieuw in te loggen.');}});
+ let was=false;try{was=localStorage.getItem(LS+'-g')==='1';}catch(e){}if(was)setSync('warn','Klik om te verbinden met Google');const lb=$('#loginBtn');if(lb)lb.disabled=false;setLoginStatus('');}
 function gLogin(){if(!gClient)return toast('Google wordt nog geladen… probeer het zo opnieuw');setSync('busy','Verbinden…');let was=false;try{was=localStorage.getItem(LS+'-g')==='1';}catch(e){}gClient.requestAccessToken({prompt:was?'':'consent'});}
-function gLogout(){if(gToken&&google.accounts.oauth2.revoke)google.accounts.oauth2.revoke(gToken,()=>{});gToken=null;gFileId=null;try{localStorage.removeItem(LS+'-g');}catch(e){}setSync('local','Alleen lokaal');render();}
+function gLogout(){if(gToken&&google.accounts.oauth2.revoke)google.accounts.oauth2.revoke(gToken,()=>{});gToken=null;gFileId=null;try{localStorage.removeItem(LS+'-g');}catch(e){}setSync('local','Niet ingelogd');lock();render();}
 function syncClick(){if(!gToken||Date.now()>gExp)gLogin();else uploadNow();}
 async function gf(url,opt={}){if(!gToken||Date.now()>gExp){gToken=null;setSync('warn','Sessie verlopen – klik om te verbinden');throw new Error('token');}
  opt.headers={...(opt.headers||{}),Authorization:'Bearer '+gToken};const r=await fetch(url,opt);if(r.status===401){gToken=null;setSync('warn','Sessie verlopen – klik om te verbinden');throw new Error('401');}if(!r.ok)throw new Error('Drive '+r.status);return r;}
@@ -1007,7 +1034,7 @@ function uploadNow(){if(!gToken)return gLogin();clearTimeout(upT);upload().then(
 window.addEventListener('beforeunload',e=>{if(syncState==='busy'){e.preventDefault();e.returnValue='';}});
 
 /* ============ Start ============ */
-render();gInit();
+render();lock();setLoginStatus('Laden…');gInit();
 </script>
 </body>
 </html>
